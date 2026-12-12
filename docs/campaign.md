@@ -1,0 +1,5 @@
+## public/slide0.webp and public/slide1.webp
+
+Built-in image generation tool
+
+Use case: ads-marketing. Full bleed luxury jewellery campaign photography diptych, a landscape 3:2 image divided exactly at center vertically into two equally wide portrait photos touching edge to edge. Both have same backdrop of dark near-black charcoal silk satin with elegant waves and folds, almost black and white monochrome, bright cool white silver highlights, shallow depth of field, exquisite detail, natural contrast. Left hand portrait: one beautiful thick polished Indian silver kada bangle with ornate hand engraved floral vines and milgrain detailing on silk. Right hand portrait: a different minimalist dainty silver chain anklet with dangling delicate finely detailed silver lotus charms and tiny sparkly white stones draped diagonally over silk folds. Dramatic side-lighting with sharp beautiful reflections. Both products centered slightly above the middle of their respective halves with lots of dark silk negative space in lower third and upper part of each image. Photorealistic high-end macro studio photography only, no humans, no text no logos no borders.

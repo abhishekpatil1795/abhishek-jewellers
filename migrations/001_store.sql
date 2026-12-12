@@ -1,0 +1,43 @@
+CREATE TABLE users(id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text UNIQUE NOT NULL, password text, identity text UNIQUE, created timestamptz DEFAULT now(), CHECK(password IS NOT NULL OR identity IS NOT NULL));
+CREATE TABLE profiles(uid uuid PRIMARY KEY REFERENCES users ON DELETE CASCADE,name text DEFAULT '',phone text UNIQUE,lang text DEFAULT 'en',prefs jsonb NOT NULL DEFAULT '{}');
+CREATE TABLE roles(uid uuid PRIMARY KEY REFERENCES users ON DELETE CASCADE,role text NOT NULL CHECK(role IN ('owner','staff')));
+CREATE TABLE sessions(id text PRIMARY KEY,uid uuid REFERENCES users ON DELETE CASCADE NOT NULL,expires timestamptz NOT NULL,verified timestamptz,remember boolean,agent text,challenge jsonb);
+CREATE INDEX sessions_uid ON sessions(uid);
+CREATE TABLE tokens(id text PRIMARY KEY,uid uuid REFERENCES users ON DELETE CASCADE,expires timestamptz NOT NULL);
+CREATE TABLE limits(id text PRIMARY KEY,n int,expires timestamptz);
+CREATE TABLE settings(id int PRIMARY KEY DEFAULT 1 CHECK(id=1),data jsonb NOT NULL);
+CREATE TABLE categories(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),name text NOT NULL UNIQUE,name_hi text,name_mr text);
+CREATE TABLE products(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),sku text UNIQUE NOT NULL,category uuid NOT NULL REFERENCES categories,name text NOT NULL,details jsonb NOT NULL,archived boolean DEFAULT false,created timestamptz DEFAULT now());
+CREATE INDEX by_category ON products(category);
+CREATE TABLE inventory(product uuid PRIMARY KEY REFERENCES products,quantity int NOT NULL CHECK(quantity>=0));
+CREATE TABLE images(product uuid REFERENCES products,path text NOT NULL,position int,PRIMARY KEY(product,position));
+CREATE TABLE variants(product uuid REFERENCES products,size text,PRIMARY KEY(product,size));
+CREATE TABLE discounts(product uuid PRIMARY KEY REFERENCES products,amount numeric NOT NULL CHECK(amount>=0));
+CREATE TABLE market(stamp timestamptz PRIMARY KEY,price numeric NOT NULL CHECK(price>0),data jsonb NOT NULL);
+CREATE TABLE retail(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),stamp timestamptz DEFAULT now(),rate numeric NOT NULL,data jsonb);
+CREATE INDEX retail_time ON retail(stamp DESC);
+CREATE TABLE alerts(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),uid uuid NOT NULL REFERENCES users ON DELETE CASCADE,product uuid REFERENCES products,below numeric,active boolean DEFAULT true,CHECK(product IS NOT NULL OR below>0));
+CREATE INDEX alerts_active ON alerts(active,below);
+CREATE TABLE lists(uid uuid REFERENCES users ON DELETE CASCADE,product uuid REFERENCES products,kind text CHECK(kind IN ('bag','wish','seen')),size text DEFAULT '',quantity int CHECK(quantity BETWEEN 1 AND 50),stamp timestamptz DEFAULT now(),PRIMARY KEY(uid,product,kind,size));
+CREATE TABLE addresses(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),uid uuid NOT NULL REFERENCES users ON DELETE CASCADE,address text NOT NULL,pin text NOT NULL);
+CREATE TABLE quotes(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),uid uuid NOT NULL REFERENCES users ON DELETE CASCADE,items jsonb,total numeric NOT NULL,expires timestamptz NOT NULL);
+CREATE TABLE orders(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),uid uuid REFERENCES users ON DELETE SET NULL,quote uuid UNIQUE REFERENCES quotes ON DELETE SET NULL,address jsonb NOT NULL,total numeric NOT NULL CHECK(total>0),status text NOT NULL,provider text UNIQUE,tracking text DEFAULT '',created timestamptz DEFAULT now());
+CREATE INDEX orders_uid ON orders(uid);
+CREATE TABLE order_items(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),oid uuid REFERENCES orders,product uuid REFERENCES products,quantity int CHECK(quantity>0),snapshot jsonb NOT NULL);
+CREATE TABLE payments(oid uuid PRIMARY KEY REFERENCES orders,provider text UNIQUE,status text NOT NULL,refund text UNIQUE);
+CREATE TABLE invoices(oid uuid PRIMARY KEY REFERENCES orders,number bigint GENERATED ALWAYS AS IDENTITY UNIQUE,issued timestamptz DEFAULT now());
+CREATE TABLE reviews(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),uid uuid NOT NULL REFERENCES users ON DELETE CASCADE,product uuid REFERENCES products,rating int CHECK(rating BETWEEN 1 AND 5),body text NOT NULL,photo text,status text DEFAULT 'pending',UNIQUE(uid,product));
+CREATE TABLE enquiries(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),uid uuid NOT NULL REFERENCES users ON DELETE CASCADE,kind text NOT NULL,data jsonb,status text DEFAULT 'New',created timestamptz DEFAULT now());
+CREATE INDEX enquiries_user ON enquiries(uid);
+CREATE TABLE notifications(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),uid uuid NOT NULL REFERENCES users ON DELETE CASCADE,body text,created timestamptz DEFAULT now());
+CREATE TABLE banners(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),data jsonb NOT NULL);
+CREATE TABLE audit(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,uid uuid REFERENCES users ON DELETE SET NULL,action text,target text,created timestamptz DEFAULT now());
+CREATE TABLE visits(day date PRIMARY KEY,n int DEFAULT 1);
+CREATE TABLE media(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),uid uuid REFERENCES users ON DELETE CASCADE,type text,content bytea,scope text NOT NULL);
+CREATE TABLE subscribers(uid uuid PRIMARY KEY REFERENCES users ON DELETE CASCADE);
+-- Only the private service owner connects to this schema. Other roles have no direct access.
+DO $$ DECLARE item text; BEGIN
+FOREACH item IN ARRAY ARRAY['users','profiles','roles','sessions','tokens','limits','settings','categories','products','inventory','images','variants','discounts','market','retail','alerts','lists','addresses','quotes','orders','order_items','payments','invoices','reviews','enquiries','notifications','banners','audit','visits','media','subscribers'] LOOP
+EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY',item);
+EXECUTE format('REVOKE ALL ON TABLE %I FROM PUBLIC',item);
+END LOOP; END $$;
