@@ -1,5 +1,16 @@
 import { Decimal as D } from "decimal.js";
-import { check, one, sql, settings, tx, env, Row, prod } from "./db";
+import {
+  check,
+  one,
+  sql,
+  settings,
+  tx,
+  env,
+  Row,
+  prod,
+  apiOnly,
+  hash,
+} from "./db";
 import { WebSocket, WebSocketServer } from "ws";
 import { z } from "zod";
 import { mail, session } from "./auth";
@@ -140,10 +151,10 @@ let offline = true;
 export function quality(d: Row, failed = offline) {
   return d.delayed
     ? "Delayed"
-    : failed || Date.now() - Date.parse(d.stamp) > 60000
-      ? "Stale"
-      : d.status === "closed"
-        ? "Closed"
+    : d.status === "closed"
+      ? "Closed"
+      : failed || Date.now() - Date.parse(d.stamp) > 60000
+        ? "Stale"
         : "Live";
 }
 export async function market() {
@@ -197,6 +208,11 @@ export function streaming(server: Server) {
     if (req.url !== "/api/feed") return;
     try {
       check(req.headers.origin === origin);
+      if (apiOnly)
+        check(
+          hash(String(req.headers["x-aj-gateway"] || "")) ===
+            env.GATEWAY_SHA256,
+        );
       const u = await session({
         cookies: Object.fromEntries(
           (req.headers.cookie || "").split("; ").map((v) => v.split("=")),

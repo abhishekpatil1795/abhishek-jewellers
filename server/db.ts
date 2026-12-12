@@ -12,8 +12,27 @@ export const env = process.env,
   prod = process.argv.includes("--production") || env.NODE_ENV === "production";
 export const port = Number(env.PORT || 3000),
   origin = env.APP_URL || "http://localhost:" + port;
+export const apiOnly = prod && process.argv.includes("--api-only");
+export const hasDatabase = !apiOnly || !!env.DATABASE_URL;
+export const loginReady =
+  !apiOnly ||
+  !!(
+    env.DATABASE_URL &&
+    env.TWILIO_ACCOUNT_SID &&
+    env.TWILIO_AUTH_TOKEN &&
+    env.TWILIO_SERVICE_SID &&
+    env.SMTP_URL &&
+    env.MAIL_FROM
+  );
+if (
+  apiOnly &&
+  (!/^https:\/\//.test(origin) ||
+    !/^[a-f0-9]{64}$/.test(env.GATEWAY_SHA256 || ""))
+)
+  throw Error("Configure the HTTPS origin and gateway digest.");
 if (
   prod &&
+  !apiOnly &&
   (!env.DATABASE_URL ||
     !origin.startsWith("https://") ||
     !env.TWILIO_SERVICE_SID ||
@@ -29,11 +48,20 @@ if (!prod) mkdirSync(".local", { recursive: true });
 export type Row = Record<string, any>;
 const pool =
   !envTest() && env.DATABASE_URL
-    ? new pg.Pool({ connectionString: env.DATABASE_URL, max: 10 })
+    ? new pg.Pool({
+        connectionString: env.DATABASE_URL,
+        max: apiOnly ? 4 : 10,
+        connectionTimeoutMillis: 10000,
+        onConnect: async (client) => {
+          if (env.AJ_SCHEMA === "aj")
+            await client.query("SET search_path = aj");
+        },
+      })
     : null;
-const embedded = pool
-  ? null
-  : new PGlite(env.TEST_DB === "memory" ? "memory://" : ".local/db");
+const embedded =
+  pool || !hasDatabase
+    ? null
+    : new PGlite(env.TEST_DB === "memory" ? "memory://" : ".local/db");
 const current = new AsyncLocalStorage<any>();
 export async function sql(s: string, args: any[] = []): Promise<Row[]> {
   return (await (current.getStore() || pool || embedded).query(s, args)).rows;
@@ -86,6 +114,7 @@ export async function settings(lock = false) {
   ).data as Row;
 }
 export async function init() {
+  if (!hasDatabase) return;
   await sql("CREATE TABLE IF NOT EXISTS migrations(name text primary key)");
   for (const file of readdirSync("migrations")
     .filter((f) => f.endsWith(".sql"))

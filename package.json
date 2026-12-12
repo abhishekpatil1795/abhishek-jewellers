@@ -9,6 +9,9 @@
     "start": "tsx server/index.ts --production",
     "admin": "tsx server/admin.ts",
     "browser": "tsx tests/browser.ts",
+    "cloud:build": "node cloud/build.mjs",
+    "cloud:deploy": "wrangler deploy",
+    "render:start": "tsx server/index.ts --production --api-only",
     "check": "tsc --noEmit"
   },
   "type": "module",
@@ -48,8 +51,10 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
+    "deno": "^2.9.9",
     "prettier": "^3.10.2",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "wrangler": "^4.173.1"
   },
   "private": true
 }
