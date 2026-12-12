@@ -20,10 +20,7 @@ export default {
       req.headers.get("origin") !== env.APP_URL
     )
       return fail("Origin not allowed.", 403);
-    if (
-      !env.EDGE_TOKEN ||
-      !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(env.SUPABASE_URL || "")
-    ) {
+    function fallback() {
       if (url.pathname === "/api/state" && req.method === "GET")
         return Response.json(
           {
@@ -36,13 +33,21 @@ export default {
               email: "abhishekjewelers1@gmail.com",
             },
           },
-          { headers: { "Cache-Control": "no-store" } },
+          {
+            headers: { "Cache-Control": "no-store", "X-AJ-Source": "fallback" },
+          },
         );
       return fail("Store sign-in is not yet available.");
     }
+    if (
+      !env.EDGE_TOKEN ||
+      !/^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(env.RENDER_URL || "")
+    )
+      return fallback();
     const headers = new Headers({
       "x-aj-gateway": env.EDGE_TOKEN,
       "x-aj-client": req.headers.get("cf-connecting-ip") || "unknown",
+      origin: env.APP_URL,
     });
     for (const name of [
       "content-type",
@@ -55,20 +60,31 @@ export default {
     }
     if (Number(req.headers.get("content-length")) > 16777216)
       return fail("File too large.", 413);
-    const target =
-      env.SUPABASE_URL + "/functions/v1/store" + url.pathname + url.search;
+    const target = env.RENDER_URL + url.pathname + url.search;
+    const socket = req.headers.get("upgrade")?.toLowerCase() === "websocket";
+    if (socket) {
+      if (
+        req.headers.get("origin") !== env.APP_URL ||
+        url.pathname !== "/api/feed"
+      )
+        return fail("Forbidden.", 403);
+      headers.set("upgrade", "websocket");
+    }
     try {
       const r = await fetch(target, {
         headers,
         method: req.method,
         body: req.body,
         redirect: "manual",
-        signal: AbortSignal.timeout(30000),
+        signal: AbortSignal.timeout(90000),
       });
+      if (r.status === 101) return r;
+      if (!r.ok && url.pathname === "/api/state") return fallback();
       const out = new Headers({
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
+        "X-AJ-Source": "render",
       });
       for (const k of ["content-type", "location", "retry-after"])
         if (r.headers.has(k)) out.set(k, r.headers.get(k));
@@ -76,7 +92,7 @@ export default {
         out.append("set-cookie", value);
       return new Response(r.body, { status: r.status, headers: out });
     } catch {
-      return fail("The store is temporarily unavailable. Please try again.");
+      return fallback();
     }
   },
 };
