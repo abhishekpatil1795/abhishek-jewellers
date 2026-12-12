@@ -14,7 +14,7 @@ npm run dev
 Open [localhost:3000](http://localhost:3000). Use this exact origin for cookies and request checks. A local embedded PostgreSQL database starts under `.local/db`. Docker is optional. Only one process may open this development database at a time. Restart the server after backend edits.
 
 1. Choose **Create account**, enter a test email and a password of at least 10 characters, then enter a test name and an unused phone number in international format.
-2. In an unconfigured development environment, open the ignored file `.local/outbox.log` for the latest random six-digit code. It expires after five minutes. Reset links go to this file too. Use fictitious local details only, especially in a synced folder. Keep the development server on loopback.
+2. In the standalone localhost preview, select **Generate test OTP**. Enter the six-digit code displayed on the verification screen. It expires after five minutes. No SMS is sent in preview mode. Only password reset links go to the ignored `.local/outbox.log` file. Use fictitious local details only, especially in a synced folder. Keep the development server on loopback. A configured external database or a non-local origin requires Twilio Verify. See [provider setup](docs/integrations.md) for live SMS.
 3. Finish verification. The four development products have sample prices, weights and purity values. There are no fabricated testimonials or live market prices. Check the account icon for saved items, preferences, orders and enquiries.
 4. Use a fresh database for production. Supplying a development DATABASE_URL to an empty database also seeds samples. Never run the development command against production.
 

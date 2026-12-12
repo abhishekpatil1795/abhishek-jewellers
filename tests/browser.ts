@@ -44,6 +44,10 @@ try {
   assert.equal((await http.get(origin + "/api/sample/0")).status(), 401);
   assert.equal((await http.get(origin + "/api/state")).status(), 200);
   assert.equal(
+    (await (await http.get(origin + "/api/state")).json()).smsMode,
+    "preview",
+  );
+  assert.equal(
     (await http.post(origin + "/api/signup", { data: {} })).status(),
     403,
   );
@@ -66,16 +70,19 @@ try {
   await fill("password", password);
   await page.locator("form .primary").click();
   await fill("name", "Browser test");
-  await fill("phone", "+919" + randomInt(100000000, 999999999));
-  await click("Send OTP");
+  await fill("phone", "9" + randomInt(100000000, 999999999));
+  await click("Generate test OTP");
   await page.waitForSelector(".otp");
   assert.equal((await http.get(origin + "/api/sample/0")).status(), 401);
   assert.equal((await post("sms", {})).status(), 429);
   assert.equal((await post("otp", { code: "000000" })).status(), 400);
-  const code = readFileSync(".local/outbox.log", "utf8")
-    .trim()
-    .split(" ")
-    .pop()!;
+  const code = await page.locator(".preview-code strong").innerText();
+  assert.match(code, /^\d{6}$/);
+  assert.equal((await http.get(origin + "/api/state")).status(), 200);
+  assert(
+    !(await (await http.get(origin + "/api/state")).text()).includes(code),
+  );
+  await page.getByText("Enter the test code below. No SMS was sent.").waitFor();
   await fill("code", code);
   await click("Verify & continue");
   await page.waitForSelector(".hero");
@@ -152,12 +159,13 @@ try {
     (await page.locator("[name=phone]").getAttribute("readonly")) !== null,
   );
   await page.waitForTimeout(31000);
-  await click("Send OTP");
+  await click("Generate test OTP");
   await page.waitForSelector(".otp");
-  await fill(
-    "code",
-    readFileSync(".local/outbox.log", "utf8").trim().split(" ").pop()!,
-  );
+  await page
+    .getByRole("button", { name: "Resend code", exact: true })
+    .click({ timeout: 40000 });
+  await page.getByRole("button", { name: /Resend code \d+s/ }).waitFor();
+  await fill("code", await page.locator(".preview-code strong").innerText());
   await click("Verify & continue");
   await page.waitForSelector(".hero");
   await go("/account");

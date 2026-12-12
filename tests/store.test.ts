@@ -8,7 +8,7 @@ const { manage, overview } = await import("../server/manage");
 const { quote, checkout, valid, settle } = await import("../server/orders");
 const { products, calculate, quality, market, ingest } =
   await import("../server/pricing");
-const { limit } = await import("../server/auth");
+const { limit, mobileNumber } = await import("../server/auth");
 const owner = { uid: randomUUID(), role: "owner", verified: new Date() };
 before(async () => {
   await init();
@@ -20,6 +20,19 @@ before(async () => {
   await sql("insert into profiles(uid,name) values($1,'test')", [owner.uid]);
 });
 after(close);
+test("OTP accepts Indian mobile numbers with or without +91 and preserves other country codes", () => {
+  for (const n of [
+    "9876543210",
+    "09876543210",
+    "91 98765 43210",
+    "+91-98765-43210",
+  ])
+    assert.equal(mobileNumber(n), "+919876543210");
+  assert.equal(mobileNumber("+44 7700 900000"), "+447700900000");
+  for (const n of [undefined, "+91", "+919876543", "123", "bad number"]) {
+    assert.throws(() => mobileNumber(n), /10-digit/);
+  }
+});
 test("purity applied once, all making methods, tax and overrides", () => {
   const s = { fine: true, rate: 100, tax: 3, breakdown: true };
   const p = {

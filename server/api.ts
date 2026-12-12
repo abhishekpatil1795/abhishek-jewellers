@@ -4,7 +4,7 @@ import sharp from "sharp";
 import QRCode from "qrcode";
 import { sql, one, settings, Row, check, origin, prod } from "./db";
 import { products, market } from "./pricing";
-import { session, limit, fresh } from "./auth";
+import { session, limit, fresh, smsMode } from "./auth";
 import { manage, overview } from "./manage";
 import { quote, checkout, verify, online } from "./orders";
 const key = z.uuid(),
@@ -32,6 +32,7 @@ router.get("/state", async (req, res) => {
     facebook,
   } = s;
   const state: Row = {
+    smsMode,
     settings: {
       owner,
       phone,

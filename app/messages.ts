@@ -1,4 +1,12 @@
 const messages: Record<string, string[]> = {
+  "Enter a 10-digit Indian mobile number or include your country code.": [
+    "भारत का 10 अंकों वाला मोबाइल नंबर या अपने देश के कोड के साथ नंबर डालें।",
+    "भारतातील १० अंकी मोबाईल क्रमांक किंवा देशाच्या कोडसह क्रमांक टाका.",
+  ],
+  "SMS verification is not configured.": [
+    "SMS सत्यापन उपलब्ध नहीं है।",
+    "SMS पडताळणी उपलब्ध नाही.",
+  ],
   "Please wait before trying again.": [
     "फिर से प्रयास करने से पहले प्रतीक्षा करें।",
     "पुन्हा प्रयत्न करण्यापूर्वी थांबा.",

@@ -67,7 +67,34 @@ async function start(
     ...(remember ? { maxAge: life * 1000 } : {}),
   });
 }
-export const devSMS = !prod && !env.TWILIO_SERVICE_SID;
+// Only the standalone, loopback development database can issue visible test codes.
+const credentials = [
+  env.TWILIO_ACCOUNT_SID,
+  env.TWILIO_AUTH_TOKEN,
+  env.TWILIO_SERVICE_SID,
+];
+export const devSMS =
+  !prod &&
+  !env.DATABASE_URL &&
+  !credentials.some(Boolean) &&
+  ["localhost", "127.0.0.1"].includes(new URL(origin).hostname);
+export const smsMode = devSMS
+  ? "preview"
+  : credentials.every(Boolean)
+    ? "sms"
+    : "unavailable";
+
+export function mobileNumber(value: unknown) {
+  let phone = typeof value === "string" ? value.replace(/[\s()-]/g, "") : "";
+  if (/^0?\d{10}$/.test(phone)) phone = "+91" + phone.slice(-10);
+  else if (/^91\d{10}$/.test(phone)) phone = "+" + phone;
+  check(
+    /^\+[1-9]\d{8,14}$/.test(phone) &&
+      (!phone.startsWith("+91") || phone.length === 13),
+    "Enter a 10-digit Indian mobile number or include your country code.",
+  );
+  return phone;
+}
 export async function mail(to: string, subject: string, text: string) {
   if (!prod && !env.SMTP_URL)
     return appendFileSync(".local/outbox.log", subject + " " + text + "\n");
@@ -185,13 +212,12 @@ export function auth(app: Express) {
   app.post("/api/sms", async (req, res) => {
     const u = await session(req);
     check(u && !u.verified, "Sign in again.", 401);
-    const phone = z
-      .string()
-      .regex(/^\+[1-9]\d{8,14}$/)
-      .parse(
-        u.phone ||
-          String(req.body.phone || u.challenge?.phone).replace(/[ -]/g, ""),
-      );
+    check(
+      smsMode !== "unavailable",
+      "SMS verification is not configured.",
+      503,
+    );
+    const phone = mobileNumber(u.phone || req.body.phone || u.challenge?.phone);
     const name = z
       .string()
       .trim()
@@ -201,9 +227,10 @@ export function auth(app: Express) {
     await limit("sms" + u.uid, 1, 30);
     await limit("phone" + phone, 5, 3600);
     await limit("network" + req.ip, 12, 3600);
-    const code = randomInt(100000, 1000000).toString();
-    if (devSMS) appendFileSync(".local/outbox.log", "SMS " + code + "\n");
-    else
+    const previewCode = devSMS
+      ? randomInt(100000, 1000000).toString()
+      : undefined;
+    if (!devSMS)
       check(
         await twilio(phone),
         "The SMS could not be sent. Check your number.",
@@ -214,17 +241,25 @@ export function auth(app: Express) {
         name,
         lang: language.parse(req.body.lang),
         until: Date.now() + 300000,
-        digest: devSMS ? hash(u.id + code) : null,
+        digest: previewCode ? hash(u.id + previewCode) : null,
       }),
       u.id,
     ]);
-    res.json({ mask: "••••••" + phone.slice(-4), local: devSMS });
+    res.json({ mask: "••••••" + phone.slice(-4), previewCode });
   });
   app.post("/api/otp", async (req, res) => {
     const u = await session(req);
     check(u && !u.verified, "Sign in again.", 401);
     const c = u.challenge;
-    check(c && c.until > Date.now(), "Code expired. Request a new one.");
+    check(
+      smsMode !== "unavailable",
+      "SMS verification is not configured.",
+      503,
+    );
+    check(
+      c && c.until > Date.now() && !!c.digest === devSMS,
+      "Code expired. Request a new one.",
+    );
     await limit("otp" + u.uid + c.until, 5, 300);
     await limit("otp-total" + u.uid, 12, 900);
     const code = z

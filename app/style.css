@@ -475,6 +475,23 @@ label {
   width: max-content;
   max-width: 90%;
 }
+.preview-code {
+  display: grid;
+  gap: 3px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  background: var(--panel);
+  font-size: 14px;
+}
+.preview-code strong {
+  color: var(--ink);
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.25em;
+  user-select: all;
+}
 .otp {
   text-align: center;
   font-size: 26px;

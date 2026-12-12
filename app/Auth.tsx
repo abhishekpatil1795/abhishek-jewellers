@@ -18,7 +18,10 @@ export default function Auth() {
     [visible, reveal] = useState(false),
     [count, tick] = useState(0),
     [phone, setPhone] = useState(""),
-    [dev, local] = useState(false);
+    [previewCode, setPreviewCode] = useState(""),
+    [attempt, setAttempt] = useState(0);
+  const preview = data.smsMode === "preview";
+  const unavailable = data.smsMode === "unavailable";
   useEffect(() => {
     if (location.pathname === "/reset") setPage("reset");
   }, []);
@@ -55,7 +58,8 @@ export default function Auth() {
   function send(body: any) {
     run("sms", { ...body, lang }, (r) => {
       setPage("otp");
-      local(r.local);
+      setPreviewCode(r.previewCode || "");
+      setAttempt((n) => n + 1);
       setPhone(r.mask);
       tick(30);
     });
@@ -152,17 +156,35 @@ export default function Auth() {
                         "नया पासवर्ड चुनें।",
                         "नवीन पासवर्ड निवडा.",
                       )
-                    : mobile
+                    : (mobile || otp) && unavailable
                       ? t(
-                          "We’ll send a six-digit code by SMS.",
-                          "हम SMS से छह अंकों का कोड भेजेंगे।",
-                          "आम्ही SMS ने सहा अंकी कोड पाठवू.",
+                          "SMS verification is unavailable. Please contact the store.",
+                          "SMS सत्यापन उपलब्ध नहीं है। दुकान से संपर्क करें।",
+                          "SMS पडताळणी उपलब्ध नाही. दुकानाशी संपर्क साधा.",
                         )
-                      : t(
-                          "Enter the code sent to ",
-                          "कोड दर्ज करें • ",
-                          "कोड टाका • ",
-                        ) + phone}
+                      : mobile && preview
+                        ? t(
+                            "Local preview · Your test code will appear here. No SMS will be sent.",
+                            "स्थानीय परीक्षण · कोड यहीं दिखेगा। SMS नहीं भेजा जाएगा।",
+                            "स्थानिक चाचणी · कोड इथेच दिसेल. SMS पाठवला जाणार नाही.",
+                          )
+                        : otp && previewCode
+                          ? t(
+                              "Enter the test code below. No SMS was sent.",
+                              "नीचे दिया गया परीक्षण कोड डालें। SMS नहीं भेजा गया।",
+                              "खालील चाचणी कोड टाका. SMS पाठवला नाही.",
+                            )
+                          : mobile
+                            ? t(
+                                "We’ll send a six-digit code by SMS.",
+                                "हम SMS से छह अंकों का कोड भेजेंगे।",
+                                "आम्ही SMS ने सहा अंकी कोड पाठवू.",
+                              )
+                            : t(
+                                "Enter the code sent to ",
+                                "कोड दर्ज करें • ",
+                                "कोड टाका • ",
+                              ) + phone}
           </p>
           {(login || join) && (
             <>
@@ -278,7 +300,23 @@ export default function Auth() {
             )}
             {otp && (
               <>
+                {preview && previewCode && (
+                  <div className="preview-code" role="status">
+                    <span>
+                      {t("Local test OTP", "परीक्षण OTP", "चाचणी OTP")}
+                    </span>
+                    <strong>{previewCode}</strong>
+                    <small>
+                      {t(
+                        "Valid for 5 minutes",
+                        "5 मिनट के लिए मान्य",
+                        "५ मिनिटांसाठी वैध",
+                      )}
+                    </small>
+                  </div>
+                )}
                 <input
+                  key={attempt}
                   className="otp"
                   aria-label="OTP"
                   name="code"
@@ -289,13 +327,8 @@ export default function Auth() {
                   autoFocus
                   required
                 />
-                {dev && (
-                  <small>
-                    Local development only · Code saved in .local/outbox.log
-                  </small>
-                )}
                 <button
-                  disabled={count > 0}
+                  disabled={count > 0 || busy || unavailable}
                   type="button"
                   onClick={() => send({})}
                 >
@@ -304,18 +337,27 @@ export default function Auth() {
                 </button>
               </>
             )}
-            <button className="primary" disabled={busy}>
+            <button
+              className="primary"
+              disabled={busy || ((mobile || otp) && unavailable)}
+            >
               {busy
                 ? "…"
                 : login
                   ? t("Sign in", "साइन इन करें", "प्रवेश करा")
                   : forgot
                     ? t("Send reset link", "लिंक भेजें", "लिंक पाठवा")
-                    : mobile
-                      ? t("Send OTP", "OTP भेजें", "OTP पाठवा")
-                      : otp
-                        ? t("Verify & continue", "सत्यापित करें", "पुढे जा")
-                        : title}
+                    : mobile && preview
+                      ? t(
+                          "Generate test OTP",
+                          "परीक्षण OTP बनाएँ",
+                          "चाचणी OTP तयार करा",
+                        )
+                      : mobile
+                        ? t("Send OTP", "OTP भेजें", "OTP पाठवा")
+                        : otp
+                          ? t("Verify & continue", "सत्यापित करें", "पुढे जा")
+                          : title}
               <ArrowRight />
             </button>
           </form>
