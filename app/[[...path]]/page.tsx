@@ -1,2 +1,4 @@
-import Experience from '../Experience'
-export default function Page(){return <Experience/>}
+import Experience from "../Experience";
+export default function Page() {
+  return <Experience />;
+}
