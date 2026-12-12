@@ -368,6 +368,37 @@ label {
   background: var(--line);
   flex: 1;
 }
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 24px 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+.auth-tabs button {
+  padding: 12px;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.auth-tabs button[aria-pressed="true"] {
+  color: var(--ink);
+  border-color: var(--gold);
+  font-weight: 600;
+}
+.auth-notice {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+  margin-top: 16px;
+}
+.auth-notice a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pending-auth :disabled {
+  cursor: not-allowed;
+}
 .auth form {
   display: grid;
   gap: 20px;

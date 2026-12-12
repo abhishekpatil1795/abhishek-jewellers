@@ -14,7 +14,15 @@ import { useAJ, Brand, ToolsPanel, Links, form } from "./shared";
 export default function Auth() {
   const { t, run, data, busy, lang, say } = useAJ();
   const [slide, show] = useState(0),
-    [page, setPage] = useState("login"),
+    [page, setPage] = useState(() => {
+      if (typeof window === "undefined") return "login";
+      const path = location.pathname.replace(/\/$/, "");
+      return path === "/signup"
+        ? "signup"
+        : path === "/reset"
+          ? "reset"
+          : "login";
+    }),
     [visible, reveal] = useState(false),
     [count, tick] = useState(0),
     [phone, setPhone] = useState(""),
@@ -22,9 +30,6 @@ export default function Auth() {
     [attempt, setAttempt] = useState(0);
   const preview = data.smsMode === "preview";
   const unavailable = data.smsMode === "unavailable";
-  useEffect(() => {
-    if (location.pathname === "/reset") setPage("reset");
-  }, []);
   useEffect(() => {
     if (count) {
       const id = setTimeout(() => tick(count - 1), 1000);
@@ -66,11 +71,17 @@ export default function Auth() {
   }
   function change(p: string) {
     if (page === "reset") history.replaceState({}, "", "/login");
+    if (
+      ["/login", "/signup", "/"].includes(location.pathname) &&
+      (p === "signup" || p === "login")
+    )
+      history.replaceState({}, "", "/" + p);
     say("");
     setPage(p);
     reveal(false);
   }
   function submit(e: React.FormEvent<HTMLFormElement>) {
+    if (unavailable) return e.preventDefault();
     let b = form(e);
     if (mobile) return send(b);
     run(mode, { ...b, lang, token: location.hash.slice(1) }, (r) => {
@@ -79,7 +90,7 @@ export default function Auth() {
         say(r.message);
         history.replaceState({}, "", "/");
       }
-      if (otp && ["/login", "/reset"].includes(location.pathname))
+      if (otp && ["/login", "/signup", "/reset"].includes(location.pathname))
         location.replace("/");
     });
   }
@@ -132,287 +143,283 @@ export default function Auth() {
           </div>
           <h1>{title}</h1>
           <p>
-            {unavailable && (login || join)
+            {login
               ? t(
-                  "Online sign-in is being set up. Contact us for silver jewellery enquiries.",
-                  "ऑनलाइन प्रवेश की तैयारी जारी है। आभूषणों के लिए संपर्क करें।",
-                  "ऑनलाइन प्रवेशाची तयारी सुरू आहे. दागिन्यांसाठी संपर्क साधा.",
+                  "Sign in to your Abhishek Jewellers account",
+                  "अपने अभिषेक ज्वेलर्स खाते में साइन इन करें",
+                  "तुमच्या अभिषेक ज्वेलर्स खात्यात प्रवेश करा",
                 )
-              : login
+              : join
                 ? t(
-                    "Sign in to your Abhishek Jewellers account",
-                    "अपने अभिषेक ज्वेलर्स खाते में साइन इन करें",
-                    "तुमच्या अभिषेक ज्वेलर्स खात्यात प्रवेश करा",
+                    "Join Abhishek Jewellers",
+                    "अभिषेक ज्वेलर्स से जुड़ें",
+                    "अभिषेक ज्वेलर्सशी जोडा",
+                  )
+                : forgot
+                  ? t(
+                      "Enter your email to receive a reset link.",
+                      "लिंक के लिए ईमेल डालें।",
+                      "लिंकसाठी ईमेल टाका.",
+                    )
+                  : reset
+                    ? t(
+                        "Choose a new password.",
+                        "नया पासवर्ड चुनें।",
+                        "नवीन पासवर्ड निवडा.",
+                      )
+                    : (mobile || otp) && unavailable
+                      ? t(
+                          "SMS verification is unavailable. Please contact the store.",
+                          "SMS सत्यापन उपलब्ध नहीं है। दुकान से संपर्क करें।",
+                          "SMS पडताळणी उपलब्ध नाही. दुकानाशी संपर्क साधा.",
+                        )
+                      : mobile && preview
+                        ? t(
+                            "Local preview · Your test code will appear here. No SMS will be sent.",
+                            "स्थानीय परीक्षण · कोड यहीं दिखेगा। SMS नहीं भेजा जाएगा।",
+                            "स्थानिक चाचणी · कोड इथेच दिसेल. SMS पाठवला जाणार नाही.",
+                          )
+                        : otp && previewCode
+                          ? t(
+                              "Enter the test code below. No SMS was sent.",
+                              "नीचे दिया गया परीक्षण कोड डालें। SMS नहीं भेजा गया।",
+                              "खालील चाचणी कोड टाका. SMS पाठवला नाही.",
+                            )
+                          : mobile
+                            ? t(
+                                "We’ll send a six-digit code by SMS.",
+                                "हम SMS से छह अंकों का कोड भेजेंगे।",
+                                "आम्ही SMS ने सहा अंकी कोड पाठवू.",
+                              )
+                            : t(
+                                "Enter the code sent to ",
+                                "कोड दर्ज करें • ",
+                                "कोड टाका • ",
+                              ) + phone}
+          </p>
+          {unavailable && (login || join) && (
+            <nav className="auth-tabs" aria-label={t("Account", "खाता", "खाते")}>
+              <button aria-pressed={login} onClick={() => change("login")}>
+                {t("Sign in", "साइन इन करें", "प्रवेश करा")}
+              </button>
+              <button aria-pressed={join} onClick={() => change("signup")}>
+                {t("Sign up", "खाता बनाएँ", "खाते तयार करा")}
+              </button>
+            </nav>
+          )}
+          {unavailable && (
+            <div className="auth-notice" role="status">
+              {t(
+                "Sign-in and registration are paused while we set up SMS verification.",
+                "SMS सत्यापन की तैयारी तक साइन इन और पंजीकरण बंद हैं।",
+                "SMS पडताळणीची व्यवस्था होईपर्यंत प्रवेश आणि नोंदणी बंद आहेत.",
+              )}{" "}
+              <a href="/contact">{t("Contact us", "संपर्क करें", "संपर्क साधा")}</a>
+            </div>
+          )}
+          {!unavailable && (login || join) && (
+            <>
+              <div className="social">
+                {["Google", "Apple"].map((p, i) => (
+                  <a
+                    key={p}
+                    href={"/api/oauth/" + p.toLowerCase()}
+                    aria-label={"Continue with " + p}
+                  >
+                    {i ? <FaApple /> : <FcGoogle />}
+                    {p}
+                  </a>
+                ))}
+              </div>
+              <div className="divider">
+                {t(
+                  "or continue with email",
+                  "या ईमेल से जारी रखें",
+                  "किंवा ईमेल वापरा",
+                )}
+              </div>
+            </>
+          )}
+          <form
+            onSubmit={submit}
+            className={unavailable ? "pending-auth" : undefined}
+          >
+            {(login || join || forgot) && (
+              <label>
+                {t("Email address", "ईमेल पता", "ईमेल पत्ता")}
+                <span className="input">
+                  <Mail />
+                  <input
+                    name="email"
+                    disabled={unavailable}
+                    type="email"
+                    required
+                    autoComplete="email"
+                    placeholder={t("Enter your email", "ईमेल डालें", "ईमेल टाका")}
+                  />
+                </span>
+              </label>
+            )}
+            {(login || join || reset) && (
+              <label>
+                {t("Password", "पासवर्ड", "पासवर्ड")}
+                <span className="input">
+                  <LockKeyhole />
+                  <input
+                    name="password"
+                    disabled={unavailable}
+                    type={visible ? "text" : "password"}
+                    required
+                    maxLength={128}
+                    minLength={login ? 1 : 10}
+                    autoComplete={login ? "current-password" : "new-password"}
+                    placeholder={
+                      login
+                        ? t("Enter your password", "पासवर्ड डालें", "पासवर्ड टाका")
+                        : t(
+                            "At least 10 characters",
+                            "कम से कम 10 अक्षर",
+                            "किमान 10 अक्षरे",
+                          )
+                    }
+                  />
+                  <button
+                    aria-label={visible ? "Hide password" : "Show password"}
+                    type="button"
+                    onClick={() => reveal(!visible)}
+                  >
+                    {visible ? <EyeOff /> : <Eye />}
+                  </button>
+                </span>
+              </label>
+            )}
+            {login && !unavailable && (
+              <div className="remember">
+                <label>
+                  <input name="remember" type="checkbox" />
+                  {t("Remember me", "मुझे याद रखें", "मला लक्षात ठेवा")}
+                </label>
+                <button type="button" onClick={() => change("forgot")}>
+                  {t("Forgot password?", "पासवर्ड भूल गए?", "पासवर्ड विसरलात?")}
+                </button>
+              </div>
+            )}
+            {mobile && (
+              <>
+                <label>
+                  {t("Full name", "पूरा नाम", "पूर्ण नाव")}
+                  <span className="input">
+                    <UserRound />
+                    <input
+                      required
+                      name="name"
+                      autoComplete="name"
+                      defaultValue={data.user.name}
+                    />
+                  </span>
+                </label>
+                <label>
+                  {t("Mobile number", "मोबाइल नंबर", "मोबाईल क्रमांक")}
+                  <span className="input">
+                    <Smartphone />
+                    <input
+                      type="tel"
+                      name="phone"
+                      readOnly={!!data.user.phone}
+                      defaultValue={data.user.phone || "+91"}
+                      autoComplete="tel"
+                      required
+                    />
+                  </span>
+                </label>
+              </>
+            )}
+            {otp && (
+              <>
+                {preview && previewCode && (
+                  <div className="preview-code" role="status">
+                    <span>
+                      {t("Local test OTP", "परीक्षण OTP", "चाचणी OTP")}
+                    </span>
+                    <strong>{previewCode}</strong>
+                    <small>
+                      {t(
+                        "Valid for 5 minutes",
+                        "5 मिनट के लिए मान्य",
+                        "५ मिनिटांसाठी वैध",
+                      )}
+                    </small>
+                  </div>
+                )}
+                <input
+                  key={attempt}
+                  className="otp"
+                  aria-label="OTP"
+                  name="code"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  autoComplete="one-time-code"
+                  autoFocus
+                  required
+                />
+                <button
+                  disabled={count > 0 || busy || unavailable}
+                  type="button"
+                  onClick={() => send({})}
+                >
+                  {t("Resend code", "फिर भेजें", "पुन्हा पाठवा")}{" "}
+                  {count ? count + "s" : ""}
+                </button>
+              </>
+            )}
+            <button className="primary" disabled={busy || unavailable}>
+              {busy
+                ? "…"
+                : login
+                  ? t("Sign in", "साइन इन करें", "प्रवेश करा")
+                  : forgot
+                    ? t("Send reset link", "लिंक भेजें", "लिंक पाठवा")
+                    : mobile && preview
+                      ? t(
+                          "Generate test OTP",
+                          "परीक्षण OTP बनाएँ",
+                          "चाचणी OTP तयार करा",
+                        )
+                      : mobile
+                        ? t("Send OTP", "OTP भेजें", "OTP पाठवा")
+                        : otp
+                          ? t("Verify & continue", "सत्यापित करें", "पुढे जा")
+                          : title}
+              <ArrowRight />
+            </button>
+          </form>
+          {!(unavailable && (login || join)) && (
+            <div className="switch">
+              {login
+                ? t(
+                    "New to Abhishek Jewellers?",
+                    "पहली बार यहाँ आए हैं?",
+                    "नवीन आहात?",
                   )
                 : join
                   ? t(
-                      "Join Abhishek Jewellers",
-                      "अभिषेक ज्वेलर्स से जुड़ें",
-                      "अभिषेक ज्वेलर्सशी जोडा",
+                      "Already have an account?",
+                      "पहले से खाता है?",
+                      "आधीच खाते आहे?",
                     )
-                  : forgot
-                    ? t(
-                        "Enter your email to receive a reset link.",
-                        "लिंक के लिए ईमेल डालें।",
-                        "लिंकसाठी ईमेल टाका.",
-                      )
-                    : reset
-                      ? t(
-                          "Choose a new password.",
-                          "नया पासवर्ड चुनें।",
-                          "नवीन पासवर्ड निवडा.",
-                        )
-                      : (mobile || otp) && unavailable
-                        ? t(
-                            "SMS verification is unavailable. Please contact the store.",
-                            "SMS सत्यापन उपलब्ध नहीं है। दुकान से संपर्क करें।",
-                            "SMS पडताळणी उपलब्ध नाही. दुकानाशी संपर्क साधा.",
-                          )
-                        : mobile && preview
-                          ? t(
-                              "Local preview · Your test code will appear here. No SMS will be sent.",
-                              "स्थानीय परीक्षण · कोड यहीं दिखेगा। SMS नहीं भेजा जाएगा।",
-                              "स्थानिक चाचणी · कोड इथेच दिसेल. SMS पाठवला जाणार नाही.",
-                            )
-                          : otp && previewCode
-                            ? t(
-                                "Enter the test code below. No SMS was sent.",
-                                "नीचे दिया गया परीक्षण कोड डालें। SMS नहीं भेजा गया।",
-                                "खालील चाचणी कोड टाका. SMS पाठवला नाही.",
-                              )
-                            : mobile
-                              ? t(
-                                  "We’ll send a six-digit code by SMS.",
-                                  "हम SMS से छह अंकों का कोड भेजेंगे।",
-                                  "आम्ही SMS ने सहा अंकी कोड पाठवू.",
-                                )
-                              : t(
-                                  "Enter the code sent to ",
-                                  "कोड दर्ज करें • ",
-                                  "कोड टाका • ",
-                                ) + phone}
-          </p>
-          {unavailable && (login || join) ? (
-            <a className="primary" href="/contact" style={{ marginTop: 28 }}>
-              {t("Contact us", "संपर्क करें", "संपर्क साधा")} <ArrowRight />
-            </a>
-          ) : (
-            <>
-              {(login || join) && (
-                <>
-                  <div className="social">
-                    {["Google", "Apple"].map((p, i) => (
-                      <a
-                        key={p}
-                        href={"/api/oauth/" + p.toLowerCase()}
-                        aria-label={"Continue with " + p}
-                      >
-                        {i ? <FaApple /> : <FcGoogle />}
-                        {p}
-                      </a>
-                    ))}
-                  </div>
-                  <div className="divider">
-                    {t(
-                      "or continue with email",
-                      "या ईमेल से जारी रखें",
-                      "किंवा ईमेल वापरा",
-                    )}
-                  </div>
-                </>
-              )}
-              <form onSubmit={submit}>
-                {(login || join || forgot) && (
-                  <label>
-                    {t("Email address", "ईमेल पता", "ईमेल पत्ता")}
-                    <span className="input">
-                      <Mail />
-                      <input
-                        name="email"
-                        type="email"
-                        required
-                        autoComplete="email"
-                        placeholder={t(
-                          "Enter your email",
-                          "ईमेल डालें",
-                          "ईमेल टाका",
-                        )}
-                      />
-                    </span>
-                  </label>
-                )}
-                {(login || join || reset) && (
-                  <label>
-                    {t("Password", "पासवर्ड", "पासवर्ड")}
-                    <span className="input">
-                      <LockKeyhole />
-                      <input
-                        name="password"
-                        type={visible ? "text" : "password"}
-                        required
-                        maxLength={128}
-                        minLength={login ? 1 : 10}
-                        autoComplete={
-                          login ? "current-password" : "new-password"
-                        }
-                        placeholder={
-                          login
-                            ? t(
-                                "Enter your password",
-                                "पासवर्ड डालें",
-                                "पासवर्ड टाका",
-                              )
-                            : t(
-                                "At least 10 characters",
-                                "कम से कम 10 अक्षर",
-                                "किमान 10 अक्षरे",
-                              )
-                        }
-                      />
-                      <button
-                        aria-label={visible ? "Hide password" : "Show password"}
-                        type="button"
-                        onClick={() => reveal(!visible)}
-                      >
-                        {visible ? <EyeOff /> : <Eye />}
-                      </button>
-                    </span>
-                  </label>
-                )}
-                {login && (
-                  <div className="remember">
-                    <label>
-                      <input name="remember" type="checkbox" />
-                      {t("Remember me", "मुझे याद रखें", "मला लक्षात ठेवा")}
-                    </label>
-                    <button type="button" onClick={() => change("forgot")}>
-                      {t(
-                        "Forgot password?",
-                        "पासवर्ड भूल गए?",
-                        "पासवर्ड विसरलात?",
-                      )}
-                    </button>
-                  </div>
-                )}
-                {mobile && (
-                  <>
-                    <label>
-                      {t("Full name", "पूरा नाम", "पूर्ण नाव")}
-                      <span className="input">
-                        <UserRound />
-                        <input
-                          required
-                          name="name"
-                          autoComplete="name"
-                          defaultValue={data.user.name}
-                        />
-                      </span>
-                    </label>
-                    <label>
-                      {t("Mobile number", "मोबाइल नंबर", "मोबाईल क्रमांक")}
-                      <span className="input">
-                        <Smartphone />
-                        <input
-                          type="tel"
-                          name="phone"
-                          readOnly={!!data.user.phone}
-                          defaultValue={data.user.phone || "+91"}
-                          autoComplete="tel"
-                          required
-                        />
-                      </span>
-                    </label>
-                  </>
-                )}
-                {otp && (
-                  <>
-                    {preview && previewCode && (
-                      <div className="preview-code" role="status">
-                        <span>
-                          {t("Local test OTP", "परीक्षण OTP", "चाचणी OTP")}
-                        </span>
-                        <strong>{previewCode}</strong>
-                        <small>
-                          {t(
-                            "Valid for 5 minutes",
-                            "5 मिनट के लिए मान्य",
-                            "५ मिनिटांसाठी वैध",
-                          )}
-                        </small>
-                      </div>
-                    )}
-                    <input
-                      key={attempt}
-                      className="otp"
-                      aria-label="OTP"
-                      name="code"
-                      inputMode="numeric"
-                      pattern="[0-9]{6}"
-                      maxLength={6}
-                      autoComplete="one-time-code"
-                      autoFocus
-                      required
-                    />
-                    <button
-                      disabled={count > 0 || busy || unavailable}
-                      type="button"
-                      onClick={() => send({})}
-                    >
-                      {t("Resend code", "फिर भेजें", "पुन्हा पाठवा")}{" "}
-                      {count ? count + "s" : ""}
-                    </button>
-                  </>
-                )}
-                <button
-                  className="primary"
-                  disabled={busy || ((mobile || otp) && unavailable)}
-                >
-                  {busy
-                    ? "…"
-                    : login
-                      ? t("Sign in", "साइन इन करें", "प्रवेश करा")
-                      : forgot
-                        ? t("Send reset link", "लिंक भेजें", "लिंक पाठवा")
-                        : mobile && preview
-                          ? t(
-                              "Generate test OTP",
-                              "परीक्षण OTP बनाएँ",
-                              "चाचणी OTP तयार करा",
-                            )
-                          : mobile
-                            ? t("Send OTP", "OTP भेजें", "OTP पाठवा")
-                            : otp
-                              ? t("Verify & continue", "सत्यापित करें", "पुढे जा")
-                              : title}
-                  <ArrowRight />
-                </button>
-              </form>
-              <div className="switch">
+                  : ""}{" "}
+              <button
+                onClick={() => {
+                  if (data.user) run("logout", {}, () => change("login"));
+                  else change(login ? "signup" : "login");
+                }}
+              >
                 {login
-                  ? t(
-                      "New to Abhishek Jewellers?",
-                      "पहली बार यहाँ आए हैं?",
-                      "नवीन आहात?",
-                    )
-                  : join
-                    ? t(
-                        "Already have an account?",
-                        "पहले से खाता है?",
-                        "आधीच खाते आहे?",
-                      )
-                    : ""}{" "}
-                <button
-                  onClick={() => {
-                    if (data.user) run("logout", {}, () => change("login"));
-                    else change(login ? "signup" : "login");
-                  }}
-                >
-                  {login
-                    ? t("Create account", "खाता बनाएँ", "खाते तयार करा")
-                    : t("Back to sign in", "साइन इन पर लौटें", "प्रवेशावर परत जा")}
-                </button>
-              </div>
-            </>
+                  ? t("Create account", "खाता बनाएँ", "खाते तयार करा")
+                  : t("Back to sign in", "साइन इन पर लौटें", "प्रवेशावर परत जा")}
+              </button>
+            </div>
           )}
         </div>
         <Links />
